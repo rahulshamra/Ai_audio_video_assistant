@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { askQuestion } from "../services/api";
-
 function Chat() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([]);

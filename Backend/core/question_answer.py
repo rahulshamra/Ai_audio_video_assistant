@@ -1,18 +1,17 @@
+
 import os
+import hashlib
 
 from dotenv import load_dotenv
-
-from pinecone import Pinecone, ServerlessSpec
+from pinecone import Pinecone, EmbedQuery
 
 from langchain_groq import ChatGroq
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_pinecone import PineconeVectorStore
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import (
     RunnableParallel,
-    RunnablePassthrough
+    RunnablePassthrough,
+    RunnableLambda
 )
 from langchain_core.output_parsers import StrOutputParser
 
@@ -27,63 +26,28 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
 
 
-# =========================================================
-# PINECONE
-# =========================================================
+if not GROQ_API_KEY:
+    raise ValueError("GROQ_API_KEY is missing in .env")
 
-INDEX_NAME = "transcript-rag"
-
-pc = Pinecone(
-    api_key=PINECONE_API_KEY
-)
+if not PINECONE_API_KEY:
+    raise ValueError("PINECONE_API_KEY is missing in .env")
 
 
 # =========================================================
-# CREATE INDEX
+# PINECONE CONNECTION
 # =========================================================
 
-existing_indexes = [
-    index.name
-    for index in pc.list_indexes()
-]
+INDEX_NAME = "aivideo"
+NAMESPACE = "transcripts"
 
-if INDEX_NAME not in existing_indexes:
+pc = Pinecone(api_key=PINECONE_API_KEY)
 
-    pc.create_index(
-        name=INDEX_NAME,
-        dimension=384,
-        metric="cosine",
-        spec=ServerlessSpec(
-            cloud="aws",
-            region="us-east-1"
-        )
-    )
-
-    print("Pinecone index created.")
+# Connect to your existing Document Schema index
+index = pc.Index(INDEX_NAME)
 
 
 # =========================================================
-# EMBEDDINGS
-# =========================================================
-
-embeddings = HuggingFaceEmbeddings(
-    model_name="sentence-transformers/all-MiniLM-L6-v2"
-)
-
-
-# =========================================================
-# VECTOR STORE
-# =========================================================
-
-vector_store = PineconeVectorStore(
-    index_name=INDEX_NAME,
-    embedding=embeddings,
-    pinecone_api_key=PINECONE_API_KEY
-)
-
-
-# =========================================================
-# LLM
+# LLM - GROQ
 # =========================================================
 
 llm = ChatGroq(
@@ -100,7 +64,7 @@ llm = ChatGroq(
 def create_rag_chain(transcript, document_id):
 
     # -----------------------------------------
-    # Split transcript
+    # SPLIT TRANSCRIPT
     # -----------------------------------------
 
     splitter = RecursiveCharacterTextSplitter(
@@ -112,41 +76,89 @@ def create_rag_chain(transcript, document_id):
 
     print(f"Total chunks created: {len(chunks)}")
 
+    if not chunks:
+        raise ValueError("Transcript is empty. No chunks created.")
 
     # -----------------------------------------
-    # Store transcript chunks in Pinecone
+    # PREPARE DOCUMENTS
     # -----------------------------------------
 
-    vector_store.add_texts(
-    texts=chunks,
-    metadatas=[
-        {
+    documents = []
+
+    for i, chunk in enumerate(chunks):
+
+        doc_id = hashlib.sha256(
+            f"{document_id}:{i}".encode()
+        ).hexdigest()
+
+        documents.append({
+            "_id": doc_id,
+            "chunk_text": chunk,
+            "title": "Video Transcript",
             "document_id": document_id,
             "chunk_index": i
-        }
-        for i in range(len(chunks))
-    ]
+        })
+
+    # -----------------------------------------
+    # STORE IN PINECONE
+    # PINECONE GENERATES EMBEDDINGS AUTOMATICALLY
+    # -----------------------------------------
+
+    result = index.documents.batch_upsert(
+        namespace=NAMESPACE,
+        documents=documents,
+        batch_size=50
     )
+
+    print(
+        f"Successfully stored: {result.successful_item_count}"
+    )
+
+    if result.failed_item_count > 0:
+        raise RuntimeError(
+            f"Pinecone failed to store "
+            f"{result.failed_item_count} documents. "
+            f"Errors: {result.errors}"
+        )
 
     print("Transcript stored successfully in Pinecone.")
 
+    # -----------------------------------------
+    # RETRIEVER FUNCTION
+    # -----------------------------------------
+
+    def retrieve_context(question):
+
+        response = index.documents.search(
+            namespace=NAMESPACE,
+
+            top_k=4,
+
+            score_by=[
+                EmbedQuery(
+                    field="chunk_text",
+                    query=question
+                )
+            ],
+
+            filter={
+                "document_id": {
+                    "$eq": document_id
+                }
+            },
+
+            include_fields=["chunk_text"]
+        )
+
+        context = "\n\n".join(
+            match.get("chunk_text", "")
+            for match in response.matches
+        )
+
+        return context
 
     # -----------------------------------------
-    # Retriever
-    # -----------------------------------------
-
-    retriever = vector_store.as_retriever(
-    search_kwargs={
-        "k": 4,
-        "filter": {
-            "document_id": document_id
-        }
-    }
-     )
-
-
-    # -----------------------------------------
-    # Prompt
+    # PROMPT
     # -----------------------------------------
 
     prompt = ChatPromptTemplate.from_template(
@@ -174,7 +186,6 @@ Give a clear and concise answer.
 """
     )
 
-
     # -----------------------------------------
     # RAG PIPELINE
     # -----------------------------------------
@@ -182,7 +193,7 @@ Give a clear and concise answer.
     rag_chain = (
 
         RunnableParallel(
-            context=retriever,
+            context=RunnableLambda(retrieve_context),
             question=RunnablePassthrough()
         )
 
@@ -192,6 +203,5 @@ Give a clear and concise answer.
 
         | StrOutputParser()
     )
-
 
     return rag_chain

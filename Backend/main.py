@@ -13,6 +13,7 @@ from fastapi import (
     Form
 )
 
+
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -220,7 +221,6 @@ async def process_audio_file(
         print("\n" + "=" * 50)
         print("PROCESSING UPLOADED AUDIO")
         print("=" * 50)
-
         print("File:", file.filename)
         print("Language:", language)
 

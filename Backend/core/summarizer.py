@@ -227,7 +227,7 @@ def extract_meeting_details(transcript: str):
     # ------------------------------------------
     # Combine results from all chunks
     # ------------------------------------------
-    print(all_details)
+    # print(all_details)
 
     action_items = [] 
     key_decisions = []
