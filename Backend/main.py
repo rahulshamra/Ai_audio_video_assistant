@@ -17,10 +17,14 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+<<<<<<< HEAD
 from utils.audio_processor import (
     UnsupportedAudioFormatError,
     process_input
 )
+=======
+from utils.audio_processor import process_input
+>>>>>>> f498b27972b7ba243100bb81c92fd569eba2190a
 from core.transcriber import transcribe_all
 from core.summarizer import (
     generate_summary,
@@ -196,6 +200,10 @@ def process_video(request: ProcessRequest):
             "open_questions": details.open_questions
         }
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> f498b27972b7ba243100bb81c92fd569eba2190a
     except Exception as e:
 
         print("ERROR:", str(e))
@@ -338,6 +346,7 @@ async def process_audio_file(
         }
 
 
+<<<<<<< HEAD
     except UnsupportedAudioFormatError as e:
 
         raise HTTPException(
@@ -345,6 +354,8 @@ async def process_audio_file(
             detail=str(e)
         ) from e
 
+=======
+>>>>>>> f498b27972b7ba243100bb81c92fd569eba2190a
     except Exception as e:
 
         print("ERROR:", str(e))

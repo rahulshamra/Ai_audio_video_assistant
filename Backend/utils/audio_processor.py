@@ -6,7 +6,10 @@ from pathlib import Path
 import yt_dlp
 
 from pydub import AudioSegment
+<<<<<<< HEAD
 from pydub.exceptions import CouldntDecodeError
+=======
+>>>>>>> f498b27972b7ba243100bb81c92fd569eba2190a
 
 
 # ==========================================
@@ -23,10 +26,13 @@ DOWNLOAD_DIR.mkdir(
 )
 
 
+<<<<<<< HEAD
 class UnsupportedAudioFormatError(Exception):
     pass
 
 
+=======
+>>>>>>> f498b27972b7ba243100bb81c92fd569eba2190a
 # ==========================================
 # Check Valid WAV
 # ==========================================
@@ -156,6 +162,7 @@ def convert_to_wav(
     )
 
 
+<<<<<<< HEAD
     try:
         audio = AudioSegment.from_file(
             input_path
@@ -170,6 +177,11 @@ def convert_to_wav(
         raise UnsupportedAudioFormatError(
             f"The uploaded file contains no audio: {input_file.name}."
         )
+=======
+    audio = AudioSegment.from_file(
+        input_path
+    )
+>>>>>>> f498b27972b7ba243100bb81c92fd569eba2190a
 
 
     # Mono
