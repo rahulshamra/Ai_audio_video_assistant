@@ -1,0 +1,24 @@
+
+# Backend
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+python-dotenv>=1.0.1
+pydantic>=2.8.0
+
+# AI and LLM
+groq>=0.11.0
+langchain-core>=0.3.0
+langchain-groq>=0.3.8
+langchain-text-splitters>=0.3.0
+langchain-google-genai>=2.0.0
+
+# Vector Database
+pinecone>=5.0.0
+
+# YouTube and Audio Processing
+yt-dlp>=2024.10.22
+pydub>=0.25.1
+
+# Python 3.13+ audio compatibility
+audioop-lts>=0.2.1; python_version >= "3.13"
